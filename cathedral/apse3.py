@@ -132,8 +132,8 @@ def main():
     output_directory = Path(__file__).resolve().parent / "outputs"
     output_directory.mkdir(exist_ok=True)
 
-    audio_path = output_directory / "cathedral_single_hit.wav"
-    video_path = output_directory / "cathedral_single_hit.mp4"
+    audio_path = output_directory / "apse3".wav"
+    video_path = output_directory / "apse3".mp4"
 
     audio = generate_audio()
 
