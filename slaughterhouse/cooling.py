@@ -3,6 +3,7 @@
 from pathlib import Path
 from fractions import Fraction
 import subprocess
+import tempfile
 
 import numpy as np
 from scipy.io import wavfile
@@ -13,14 +14,14 @@ from scipy.signal import resample_poly
 # CONFIGURATION
 # --------------------------------
 
-INPUT_AUDIO = "maiden_sacrifice.wav"
-IMAGE_FILE = None
-
 SLOWDOWN = 0.5
 
 WIDTH = 1280
 HEIGHT = 720
 FPS = 30
+
+IMAGE_FILE = None
+
 
 # --------------------------------
 # DIRECTORIES
@@ -33,15 +34,21 @@ IMAGE_DIR = ROOT / "images"
 OUTPUT_DIR = ROOT / "outputs"
 
 INPUT_AUDIO = INPUT_DIR / "maiden_sacrifice.wav"
-OUTPUT_AUDIO = OUTPUT_DIR / "maiden_sacrifice.wav"
+
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+OUTPUT_AUDIO = OUTPUT_DIR / f"{INPUT_AUDIO.stem}_cooling.wav"
+OUTPUT_VIDEO = OUTPUT_DIR / f"{INPUT_AUDIO.stem}_cooling.mp4"
 
 
 # --------------------------------
-# AUDIO PROCESSING
+# AUDIO INPUT
 # --------------------------------
 
 def load_audio(input_path):
-    """Decode an audio file through FFMPEG and load its samples."""
+    """Decode an audio file through FFmpeg and load its samples."""
+
+    input_path = Path(input_path)
 
     with tempfile.TemporaryDirectory() as temp_dir:
 
@@ -50,9 +57,9 @@ def load_audio(input_path):
         command = [
             "ffmpeg",
             "-y",
-            "-i",
+            "-i", str(input_path),
             "-vn",
-            "-acodec", "pcm_s16le",
+            "-c:a", "pcm_f32le",
             str(decoded_path)
         ]
 
@@ -62,10 +69,11 @@ def load_audio(input_path):
 
     return sample_rate, audio
 
+
 def convert_to_float(audio):
     """Convert audio into floating-point samples."""
 
-    if audio.dtype == "i":
+    if audio.dtype.kind == "i":
         info = np.iinfo(audio.dtype)
         scale = max(abs(info.min), info.max)
         audio = audio.astype(np.float32) / scale
@@ -83,22 +91,25 @@ def convert_to_float(audio):
 
     return np.clip(audio, -1.0, 1.0)
 
+
+# --------------------------------
+# AUDIO PROCESSING
+# --------------------------------
+
 def cool_audio(input_path, output_path):
     """Slow down the audio and save it to a new file."""
 
     if not 0 < SLOWDOWN <= 1:
         raise ValueError("SLOWDOWN must be between 0 and 1.")
 
-    # Read the input audio file
-    sample_rate, audio = wavfile.read(input_path)
+    sample_rate, audio = load_audio(input_path)
 
     print(f"Input sample rate: {sample_rate} Hz")
     print(f"Input samples: {len(audio)}")
+    print(f"Input data type: {audio.dtype}")
 
-    # Convert audio to floating-point samples
     audio = convert_to_float(audio)
 
-    # Calculate the new sample rate for slowing down
     ratio = Fraction(SLOWDOWN).limit_denominator(1000)
 
     slowed_audio = resample_poly(
@@ -121,8 +132,8 @@ def cool_audio(input_path, output_path):
     print(f"Output audio: {output_path}")
 
     return new_duration
-    
-    
+
+
 # --------------------------------
 # VIDEO GENERATION
 # --------------------------------
@@ -131,8 +142,9 @@ def generate_video(duration):
     """Create a video with an optional image background."""
 
     if IMAGE_FILE is not None:
+
         image_path = IMAGE_DIR / IMAGE_FILE
-        
+
         if not image_path.is_file():
             raise FileNotFoundError(f"Image file not found: {image_path}")
 
@@ -145,17 +157,18 @@ def generate_video(duration):
         video_filter = (
             f"scale={WIDTH}:{HEIGHT}:"
             "force_original_aspect_ratio=decrease,"
-            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2"
+            f"pad={WIDTH}:{HEIGHT}:(ow-iw)/2:(oh-ih)/2,"
             "format=yuv420p"
         )
 
     else:
+
         video_input = [
             "-f", "lavfi",
             "-i", f"color=c=black:s={WIDTH}x{HEIGHT}:r={FPS}"
         ]
 
-        video_filter = f"format=yuv420p"
+        video_filter = "format=yuv420p"
 
     command = [
         "ffmpeg",
@@ -167,6 +180,7 @@ def generate_video(duration):
         "-vf", video_filter,
         "-c:v", "libx264",
         "-tune", "stillimage",
+        "-pix_fmt", "yuv420p",
         "-c:a", "aac",
         "-b:a", "192k",
         "-t", str(duration),
@@ -185,8 +199,11 @@ def generate_video(duration):
 # --------------------------------
 
 def main():
+
     if not INPUT_AUDIO.is_file():
-        raise FileNotFoundError(f"Input audio file not found: {INPUT_AUDIO}")
+        raise FileNotFoundError(
+            f"Input audio file not found: {INPUT_AUDIO}"
+        )
 
     print("\n========= COOLING ==========\n")
 

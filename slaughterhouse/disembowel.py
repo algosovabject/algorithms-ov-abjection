@@ -6,14 +6,13 @@ import tempfile
 
 import numpy as np
 import pygame
-import scipy.io as wavfile
+from scipy.io import wavfile
 
 
 # --------------------------------
 # CONFIGURATION
 # --------------------------------
 
-INPUT_AUDIO = "maiden_sacrifice.wav"
 IMAGE_FILE = None
 
 EXPANSION = 0.5
@@ -23,6 +22,7 @@ HEIGHT = 720
 FPS = 30
 
 WINDOW_SECONDS = 0.08
+
 
 # --------------------------------
 # DIRECTORIES
@@ -34,18 +34,22 @@ INPUT_DIR = ROOT / "inputs"
 IMAGE_DIR = ROOT / "images"
 OUTPUT_DIR = ROOT / "outputs"
 
-OUTPUT_DIR.mkdir(exist_ok=True)
+INPUT_AUDIO = INPUT_DIR / "maiden_sacrifice.wav"
 
-INPUT_PATH = INPUT_DIR / INPUT_AUDIO
-OUTPUT_AUDIO = OUTPUT_DIR / "disembowel.wav"
-OUTPUT_VIDEO = OUTPUT_DIR / "disembowel.mp4"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+OUTPUT_AUDIO = OUTPUT_DIR / f"{INPUT_AUDIO.stem}_disembowel.wav"
+OUTPUT_VIDEO = OUTPUT_DIR / f"{INPUT_AUDIO.stem}_disembowel.mp4"
+
 
 # --------------------------------
 # AUDIO LOADING
 # --------------------------------
 
 def load_audio(input_path):
-    """Decode an audio file through FFMPEG and load its samples."""
+    """Decode an audio file through FFmpeg and load its samples."""
+
+    input_path = Path(input_path)
 
     with tempfile.TemporaryDirectory() as temp_dir:
 
@@ -54,9 +58,9 @@ def load_audio(input_path):
         command = [
             "ffmpeg",
             "-y",
-            "-i",
+            "-i", str(input_path),
             "-vn",
-            "-acodec", "pcm_s16le",
+            "-c:a", "pcm_f32le",
             str(decoded_path)
         ]
 
@@ -66,8 +70,9 @@ def load_audio(input_path):
 
     return sample_rate, audio
 
+
 def convert_to_float(audio):
-    """Convert audio samples to floating-point values"""
+    """Convert audio samples to floating-point values."""
 
     if audio.dtype.kind == "i":
 
@@ -78,7 +83,7 @@ def convert_to_float(audio):
 
     elif audio.dtype.kind == "u":
 
-        info.np.iinfo(audio.dtype)
+        info = np.iinfo(audio.dtype)
         midpoint = (info.max + 1) / 2
 
         audio = (
@@ -103,6 +108,7 @@ def convert_to_float(audio):
 # --------------------------------
 
 def disembowel_audio(input_path, output_path):
+    """Expand audio amplitude through nonlinear waveshaping."""
 
     sample_rate, audio = load_audio(input_path)
 
@@ -110,11 +116,13 @@ def disembowel_audio(input_path, output_path):
 
     print(f"Sample rate: {sample_rate} Hz")
     print(f"Input samples: {len(audio)}")
+    print(f"Input data type: {audio.dtype}")
 
     original_rms = np.sqrt(np.mean(audio ** 2))
 
     # Nonlinear waveshaping.
-    # Samples are pushed away from zero while retaining their positive or negative polarity.
+    # Samples are pushed away from zero while retaining
+    # their positive or negative polarity.
 
     processed = (
         np.sign(audio) *
@@ -160,7 +168,16 @@ def get_visual_signal(audio):
     return audio
 
 
-def draw_waveform(screen, signal, start, sample_rate, center_y, amplitude_height, thickness):
+def draw_waveform(
+    screen,
+    signal,
+    start,
+    sample_rate,
+    center_y,
+    amplitude_height,
+    thickness
+):
+    """Draw a short section of the waveform."""
 
     window_samples = max(
         2,
@@ -209,6 +226,7 @@ def draw_waveform(screen, signal, start, sample_rate, center_y, amplitude_height
 
 
 def generate_video(original, processed, sample_rate, duration):
+    """Generate a video showing the original and expanded waveforms."""
 
     pygame.init()
 
@@ -244,7 +262,7 @@ def generate_video(original, processed, sample_rate, duration):
 
     with tempfile.TemporaryDirectory() as temp_dir:
 
-        frame_dir = path(temp_dir)
+        frame_dir = Path(temp_dir)
 
         for frame_number in range(total_frames):
 
@@ -252,7 +270,7 @@ def generate_video(original, processed, sample_rate, duration):
 
             if background is not None:
 
-                screen.blit(background, (0,0))
+                screen.blit(background, (0, 0))
 
                 overlay = pygame.Surface(
                     (WIDTH, HEIGHT)
@@ -295,7 +313,7 @@ def generate_video(original, processed, sample_rate, duration):
                 1
             )
 
-            # Disemboweled signal: expanded wavfeform.
+            # Disemboweled signal: expanded waveform.
 
             draw_waveform(
                 screen,
@@ -309,10 +327,13 @@ def generate_video(original, processed, sample_rate, duration):
 
             frame_path = (
                 frame_dir /
-                f"fame {frame_number:06d}.png"
+                f"frame_{frame_number:06d}.png"
             )
 
-            pygame.image.save(screen, str(frame_path))
+            pygame.image.save(
+                screen,
+                str(frame_path)
+            )
 
         # Assemble video and audio.
 
@@ -346,15 +367,15 @@ def generate_video(original, processed, sample_rate, duration):
 
 def main():
 
-    if not INPUT_PATH.is_file():
+    if not INPUT_AUDIO.is_file():
         raise FileNotFoundError(
-            f"Input audio not found: {INPUT_PATH}"
+            f"Input audio not found: {INPUT_AUDIO}"
         )
 
     print("\n======== DISEMBOWELING ========\n")
 
     original, processed, sample_rate, duration = (
-        disembowel_audio(INPUT_PATH, OUTPUT_AUDIO)
+        disembowel_audio(INPUT_AUDIO, OUTPUT_AUDIO)
     )
 
     generate_video(
@@ -365,6 +386,7 @@ def main():
     )
 
     print("\n======== DISEMBOWELMENT COMPLETE ========\n")
+
 
 if __name__ == "__main__":
     main()

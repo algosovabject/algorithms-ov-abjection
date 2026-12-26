@@ -6,7 +6,7 @@ import tempfile
 
 import numpy as np
 import pygame
-import scipy.io as wavfile
+from scipy.io import wavfile
 
 
 # --------------------------------
@@ -58,12 +58,12 @@ INPUT_DIR = ROOT / "inputs"
 IMAGE_DIR = ROOT / "images"
 OUTPUT_DIR = ROOT / "outputs"
 
-OUTPUT_DIR.mkdir(exist_ok=True)
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 INPUT_PATH = INPUT_DIR / INPUT_AUDIO
 
-OUTPUT_AUDIO = OUTPUT_DIR / "bleeding_rail.wav"
-OUTPUT_VIDEO = OUTPUT_DIR / "bleeding_rail.mp4"
+OUTPUT_AUDIO = OUTPUT_DIR / f"{Path(INPUT_AUDIO).stem}_bleeding_rail.wav"
+OUTPUT_VIDEO = OUTPUT_DIR / f"{Path(INPUT_AUDIO).stem}_bleeding_rail.mp4"
 
 
 # --------------------------------
@@ -71,7 +71,7 @@ OUTPUT_VIDEO = OUTPUT_DIR / "bleeding_rail.mp4"
 # --------------------------------
 
 def load_audio(input_path):
-    """Decode an audio file through FFMPEG and load its samples."""
+    """Decode an audio file through FFmpeg and load its samples."""
 
     with tempfile.TemporaryDirectory() as temp_dir:
 
@@ -80,9 +80,9 @@ def load_audio(input_path):
         command = [
             "ffmpeg",
             "-y",
-            "-i",
+            "-i", str(input_path),
             "-vn",
-            "-acodec", "pcm_s16le",
+            "-c:a", "pcm_f32le",
             str(decoded_path)
         ]
 
@@ -92,8 +92,9 @@ def load_audio(input_path):
 
     return sample_rate, audio
 
+
 def convert_to_float(audio):
-    """Convert audio samples to floating-point values"""
+    """Convert audio samples to floating-point values."""
 
     if audio.dtype.kind == "i":
 
@@ -104,7 +105,7 @@ def convert_to_float(audio):
 
     elif audio.dtype.kind == "u":
 
-        info.np.iinfo(audio.dtype)
+        info = np.iinfo(audio.dtype)
         midpoint = (info.max + 1) / 2
 
         audio = (
@@ -129,17 +130,21 @@ def convert_to_float(audio):
 # --------------------------------
 
 def bleeding_audio(input_path, output_path):
+
     sample_rate, audio = load_audio(input_path)
     audio = convert_to_float(audio)
+
     total_samples = len(audio)
-    duration = total_samples / sample_rates
+    duration = total_samples / sample_rate
+
     rng = np.random.default_rng()
 
     # Begin with an uninterrupted signal.
 
     gate = np.ones(total_samples, dtype=np.float32)
 
-    # Store the starting sample of each interruption and the duration of that interruption.
+    # Store the starting sample and ending sample
+    # of each interruption.
 
     interruptions = []
 
@@ -181,7 +186,8 @@ def bleeding_audio(input_path, output_path):
 
         processed = audio * gate[:, np.newaxis]
 
-    # Introduce occasional low-frequency thumps inside the interruptions.
+    # Introduce occasional low-frequency thumps
+    # inside the interruptions.
 
     for start, end in interruptions:
 
@@ -189,7 +195,7 @@ def bleeding_audio(input_path, output_path):
             continue
 
         gap_samples = end - start
-        
+
         if gap_samples < 2:
             continue
 
@@ -216,14 +222,14 @@ def bleeding_audio(input_path, output_path):
             MAX_THUMP_VOLUME
         )
 
-        t = np.arrange(thump_samples) / sample_rate
+        t = np.arange(thump_samples) / sample_rate
 
-        # A low-frequency impact with rapic decay.
+        # A low-frequency impact with rapid decay.
 
         envelope = np.exp(-18 * t)
 
         thump = (
-            np.cost(2 * np.pi * frequency * t)
+            np.cos(2 * np.pi * frequency * t)
             * envelope
             * volume
         )
@@ -259,7 +265,7 @@ def bleeding_audio(input_path, output_path):
 
 
 # --------------------------------
-# BLEEDING RAIL: AUDIO INTERRUPTIONS
+# BLEEDING RAIL: VISUAL GENERATION
 # --------------------------------
 
 def generate_video(duration):
@@ -312,7 +318,7 @@ def generate_video(duration):
 
             if background is not None:
 
-                screen.blit(background, (0,0))
+                screen.blit(background, (0, 0))
 
                 overlay = pygame.Surface(
                     (WIDTH, HEIGHT)
@@ -331,7 +337,7 @@ def generate_video(duration):
 
             while current_time >= next_spawn:
 
-                x = int(rng.integers(0, WIDHT))
+                x = int(rng.integers(0, WIDTH))
 
                 start_y = int(
                     rng.uniform(0, HEIGHT * 0.65)
@@ -342,7 +348,7 @@ def generate_video(duration):
                     MAX_GROWTH_SPEED
                 )
 
-                max_length = rng.unform(
+                max_length = rng.uniform(
                     50,
                     HEIGHT - start_y
                 )
@@ -386,9 +392,9 @@ def generate_video(duration):
                     int(streak["y"] + length)
                 )
 
-                # Origin point.
+                # Draw the growing vertical streak.
 
-                pygame.draw.circle(
+                pygame.draw.line(
                     screen,
                     (255, 255, 255),
                     (streak["x"], streak["y"]),
@@ -453,6 +459,7 @@ def main():
     generate_video(duration)
 
     print("\n======== BLEEDOUT COMPLETE ========\n")
+
 
 if __name__ == "__main__":
     main()
