@@ -13,7 +13,7 @@ import scipy.io as wavfile
 # CONFIGURATION
 # --------------------------------
 
-INPUT_AUDIO = "guitar.wav"
+INPUT_AUDIO = "maiden_sacrifice.wav"
 IMAGE_FILE = None
 
 EXPANSION = 0.5

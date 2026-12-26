@@ -13,7 +13,7 @@ from scipy.signal import resample_poly
 # CONFIGURATION
 # --------------------------------
 
-INPUT_AUDIO = "guitar.wav"
+INPUT_AUDIO = "maiden_sacrifice.wav"
 IMAGE_File = None
 
 SLOWDOWN = 0.5
