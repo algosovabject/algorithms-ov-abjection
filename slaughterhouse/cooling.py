@@ -37,6 +37,28 @@ OUTPUT_DIR = ROOT / "outputs"
 # AUDIO PROCESSING
 # --------------------------------
 
+def load_audio(input_path):
+    """Decode an audio file through FFMPEG and load its samples."""
+
+    with tempfile.TemporaryDirectory() as temp_dir:
+
+        decoded_path = Path(temp_dir) / "decoded.wav"
+
+        command = [
+            "ffmpeg",
+            "-y",
+            "-i",
+            "-vn",
+            "-acodec", "pcm_s16le",
+            str(decoded_path)
+        ]
+
+        subprocess.run(command, check=True)
+
+        sample_rate, audio = wavfile.read(decoded_path)
+
+    return sample_rate, audio
+
 def convert_to_float(audio):
     """Convert audio into floating-point samples."""
 
