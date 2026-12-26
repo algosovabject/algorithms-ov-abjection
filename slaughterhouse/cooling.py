@@ -14,7 +14,7 @@ from scipy.signal import resample_poly
 # --------------------------------
 
 INPUT_AUDIO = "maiden_sacrifice.wav"
-IMAGE_File = None
+IMAGE_FILE = None
 
 SLOWDOWN = 0.5
 
@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parent
 INPUT_DIR = ROOT / "inputs"
 IMAGE_DIR = ROOT / "images"
 OUTPUT_DIR = ROOT / "outputs"
+
+INPUT_AUDIO = INPUT_DIR / "maiden_sacrifice.wav"
+OUTPUT_AUDIO = OUTPUT_DIR / "maiden_sacrifice.wav"
 
 
 # --------------------------------
@@ -182,12 +185,12 @@ def generate_video(duration):
 # --------------------------------
 
 def main():
-    if not INPUT_PATH.is_file():
-        raise FileNotFoundError(f"Input audio file not found: {INPUT_PATH}")
+    if not INPUT_AUDIO.is_file():
+        raise FileNotFoundError(f"Input audio file not found: {INPUT_AUDIO}")
 
     print("\n========= COOLING ==========\n")
 
-    duration = cool_audio(INPUT_PATH, OUTPUT_AUDIO)
+    duration = cool_audio(INPUT_AUDIO, OUTPUT_AUDIO)
 
     generate_video(duration)
 
