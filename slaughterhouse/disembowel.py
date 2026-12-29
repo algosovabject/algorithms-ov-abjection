@@ -34,7 +34,7 @@ INPUT_DIR = ROOT / "inputs"
 IMAGE_DIR = ROOT / "images"
 OUTPUT_DIR = ROOT / "outputs"
 
-INPUT_AUDIO = INPUT_DIR / "maiden_sacrifice.wav"
+INPUT_AUDIO = INPUT_DIR / "Ed-test-01.m4a"
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
